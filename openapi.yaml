@@ -1,0 +1,307 @@
+openapi: 3.0.3
+info:
+  title: Habit Reduction API
+  version: 1.0.0
+  description: API для трекинга вредных привычек и контроля целей
+
+servers:
+  - url: http://localhost:8080/api
+
+paths:
+
+  /habits:
+    post:
+      summary: Создать привычку
+      operationId: createHabit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateHabitRequest'
+      responses:
+        '201':
+          description: Habit created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Habit'
+
+    get:
+      summary: Получить список привычек пользователя
+      operationId: getHabits
+      parameters:
+        - in: query
+          name: userId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of habits
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Habit'
+
+  /habits/{habitId}/goals:
+    post:
+      summary: Установить цель
+      operationId: createGoal
+      parameters:
+        - $ref: '#/components/parameters/HabitId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGoalRequest'
+      responses:
+        '201':
+          description: Goal created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Goal'
+
+  /habits/{habitId}/goals/active:
+    get:
+      summary: Получить активную цель
+      operationId: getActiveGoal
+      parameters:
+        - $ref: '#/components/parameters/HabitId'
+      responses:
+        '200':
+          description: Active goal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Goal'
+
+  /habits/{habitId}/goals/history:
+    get:
+      summary: Получить историю завершенных целей
+      operationId: getGoalsHistory
+      parameters:
+        - $ref: '#/components/parameters/HabitId'
+      responses:
+        '200':
+          description: List of completed goals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Goal'
+
+  /events:
+    post:
+      summary: Зафиксировать потребление
+      operationId: logConsumption
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogEventRequest'
+      responses:
+        '201':
+          description: Event created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsumptionEvent'
+
+    get:
+      summary: Получить события за период
+      operationId: getEvents
+      parameters:
+        - in: query
+          name: habitId
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: from
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: to
+          required: true
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: List of events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConsumptionEvent'
+
+  /review/{habitId}/week:
+    get:
+      summary: Получить итог недели
+      operationId: getWeeklyReview
+      parameters:
+        - $ref: '#/components/parameters/HabitId'
+      responses:
+        '200':
+          description: Weekly review
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeeklySummary'
+
+  /review/{habitId}/close-week:
+    post:
+      summary: Закрыть неделю и получить новую цель
+      operationId: closeWeek
+      parameters:
+        - $ref: '#/components/parameters/HabitId'
+      responses:
+        '200':
+          description: Week closed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CloseWeekResponse'
+
+components:
+
+  parameters:
+    HabitId:
+      name: habitId
+      in: path
+      required: true
+      schema:
+        type: string
+
+  schemas:
+
+    Habit:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateHabitRequest:
+      type: object
+      required:
+        - userId
+        - name
+      properties:
+        userId:
+          type: string
+        name:
+          type: string
+
+    Goal:
+      type: object
+      properties:
+        id:
+          type: string
+        habitId:
+          type: string
+        periodType:
+          type: string
+          enum: [WEEK]
+        limit:
+          type: integer
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [ACTIVE, COMPLETED, FAILED]
+        reward:
+          type: string
+          description: Reward for achieving the goal
+        punishment:
+          type: string
+          description: Punishment for failing the goal
+
+    CreateGoalRequest:
+      type: object
+      required:
+        - limit
+        - startDate
+      properties:
+        limit:
+          type: integer
+        startDate:
+          type: string
+          format: date
+        reward:
+          type: string
+          description: Reward for achieving the goal
+        punishment:
+          type: string
+          description: Punishment for failing the goal
+
+    ConsumptionEvent:
+      type: object
+      properties:
+        id:
+          type: string
+        habitId:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        amount:
+          type: integer
+
+    LogEventRequest:
+      type: object
+      required:
+        - habitId
+        - amount
+      properties:
+        habitId:
+          type: string
+        amount:
+          type: integer
+
+    WeeklySummary:
+      type: object
+      properties:
+        habitId:
+          type: string
+        weekStart:
+          type: string
+          format: date
+        totalConsumed:
+          type: integer
+        limit:
+          type: integer
+        success:
+          type: boolean
+
+    CloseWeekResponse:
+      type: object
+      properties:
+        total:
+          type: integer
+        limit:
+          type: integer
+        success:
+          type: boolean
+        suggestedLimit:
+          type: integer

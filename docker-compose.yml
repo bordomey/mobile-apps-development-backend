@@ -1,0 +1,121 @@
+services:
+  # API Gateway
+  api-gateway:
+    build:
+      context: ./gateway
+    container_name: api-gateway
+    ports:
+      - "8080:8080"
+    depends_on:
+      - habit-service
+      - tracking-service
+      - review-service
+    networks:
+      - habit_network
+
+  # PostgreSQL databases
+  habit-db:
+    image: postgres:15
+    container_name: habit-db
+    environment:
+      POSTGRES_DB: habit_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5431:5432"
+    volumes:
+      - habit_db_data:/var/lib/postgresql/data
+    networks:
+      - habit_network
+
+  tracking-db:
+    image: postgres:15
+    container_name: tracking-db
+    environment:
+      POSTGRES_DB: tracking_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    volumes:
+      - tracking_db_data:/var/lib/postgresql/data
+    networks:
+      - habit_network
+
+  review-db:
+    image: postgres:15
+    container_name: review-db
+    environment:
+      POSTGRES_DB: review_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5433:5432"
+    volumes:
+      - review_db_data:/var/lib/postgresql/data
+    networks:
+      - habit_network
+
+  # Habit Service
+  habit-service:
+    build:
+      context: ./habit-service
+    container_name: habit-service
+    ports:
+      - "8081:8081"
+    depends_on:
+      - habit-db
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:postgresql://habit-db:5432/habit_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: password
+    networks:
+      - habit_network
+
+  # Tracking Service
+  tracking-service:
+    build:
+      context: ./tracking-service
+    container_name: tracking-service
+    ports:
+      - "8082:8082"
+    depends_on:
+      - tracking-db
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:postgresql://tracking-db:5432/tracking_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: password
+    networks:
+      - habit_network
+
+  # Review Service
+  review-service:
+    build:
+      context: ./review-service
+    container_name: review-service
+    ports:
+      - "8083:8083"
+    depends_on:
+      - review-db
+      - habit-service
+      - tracking-service
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:postgresql://review-db:5432/review_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: password
+      TRACKING_SERVICE_URL: http://tracking-service:8082
+      HABIT_SERVICE_URL: http://habit-service:8081
+    networks:
+      - habit_network
+
+networks:
+  habit_network:
+    driver: bridge
+
+volumes:
+  habit_db_data:
+  tracking_db_data:
+  review_db_data:
